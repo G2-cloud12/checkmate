@@ -338,7 +338,7 @@ export default function AnalysisPage() {
           <div className="mt-10 grid gap-8 lg:grid-cols-12">
             {/* Board + Eval Bar */}
             <div className="lg:col-span-7">
-              <div className="flex gap-3 rounded-2xl border border-gold/25 bg-walnut p-4 sm:p-6">
+              <div className="mx-auto flex w-full max-w-[min(600px,calc(100vh-15.5rem))] gap-3 rounded-2xl border border-gold/25 bg-walnut p-3.5 sm:p-5">
                 {/* Vertical Eval Bar */}
                 <div className="flex w-8 flex-col items-center justify-end overflow-hidden rounded-lg border border-gold/30 bg-[#18181b]">
                   <div

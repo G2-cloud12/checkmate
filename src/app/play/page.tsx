@@ -477,9 +477,9 @@ function PlayArenaContent() {
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Left/Center: Chessboard & Clocks */}
         <div className="lg:col-span-7">
-          <div className="rounded-2xl border border-gold/25 bg-walnut p-4 shadow-[0_28px_80px_rgba(0,0,0,0.65)] sm:p-6">
+          <div className="mx-auto w-full max-w-[min(580px,calc(100vh-15.5rem))] rounded-2xl border border-gold/25 bg-walnut p-3 shadow-[0_28px_80px_rgba(0,0,0,0.65)] sm:p-4">
             {/* Top Player Bar */}
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-4 py-2.5">
+            <div className="mb-2.5 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-3.5 py-2">
               <div className="flex items-center gap-3">
                 {topPlayerIsBot ? (
                   <div className="relative h-9 w-9 overflow-hidden rounded-full border border-gold/40">
@@ -605,7 +605,7 @@ function PlayArenaContent() {
             </div>
 
             {/* Bottom Player Bar */}
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-4 py-2.5">
+            <div className="mt-2.5 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-3.5 py-2">
               <div className="flex items-center gap-3">
                 {!topPlayerIsBot ? (
                   <div className="relative h-9 w-9 overflow-hidden rounded-full border border-gold/40">
@@ -877,7 +877,7 @@ export default function PlayPage() {
   return (
     <div className="flex min-h-screen flex-col bg-forest text-ivory">
       <Navbar />
-      <main className="flex-1 pt-28 pb-24 lg:pt-32">
+      <main className="flex-1 pt-24 pb-16 lg:pt-24">
         <Suspense
           fallback={
             <div className="mx-auto max-w-7xl px-6 py-20 text-center text-ivory-muted">
