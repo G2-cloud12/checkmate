@@ -1,26 +1,74 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-forest: #0b1914;
+  --bg-forest-light: #11241d;
+  --bg-walnut: #1a110b;
+  --bg-walnut-elevated: #261810;
+  --gold-antique: #c5a059;
+  --gold-bright: #dbba78;
+  --gold-muted: #8d6f37;
+  --ivory-primary: #f4efe6;
+  --ivory-secondary: #b8b0a2;
+  --ivory-muted: #7c756a;
+  --board-walnut: #5c3a21;
+  --board-ivory: #eadbc8;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-forest);
+  --color-foreground: var(--ivory-primary);
+  --color-forest: var(--bg-forest);
+  --color-forest-light: var(--bg-forest-light);
+  --color-walnut: var(--bg-walnut);
+  --color-walnut-elevated: var(--bg-walnut-elevated);
+  /* Legacy aliases mapped to traditional club palette */
+  --color-midnight: var(--bg-forest);
+  --color-charcoal: var(--bg-walnut);
+  --color-elevated: var(--bg-walnut-elevated);
+  --color-gold: var(--gold-antique);
+  --color-gold-bright: var(--gold-bright);
+  --color-gold-muted: var(--gold-muted);
+  --color-ivory: var(--ivory-primary);
+  --color-ivory-muted: var(--ivory-secondary);
+  --color-slate-muted: var(--ivory-muted);
+
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-forest);
+  color: var(--ivory-primary);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-forest);
+  color: var(--ivory-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1914;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2c1d14;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8d6f37;
+}
+
+::selection {
+  background-color: rgba(197, 160, 89, 0.28);
+  color: #f4efe6;
 }
