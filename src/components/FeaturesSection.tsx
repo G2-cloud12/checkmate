@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { assetPath } from "@/lib/assets";
 import { motion } from "framer-motion";
 import {
   Swords,
@@ -215,7 +216,7 @@ export default function FeaturesSection() {
           >
             <div className="relative aspect-[16/10] w-full overflow-hidden">
               <Image
-                src="/images/chess-club-ambient.jpg"
+                src={assetPath("/images/chess-club-ambient.jpg")}
                 alt="Private luxury chess salon with walnut chessboard and warm brass lighting"
                 fill
                 sizes="(max-width: 1024px) 100vw, 58vw"
@@ -242,7 +243,7 @@ export default function FeaturesSection() {
           >
             <div className="relative aspect-[4/3] h-full w-full overflow-hidden lg:aspect-auto">
               <Image
-                src="/images/chess-study-editorial.jpg"
+                src={assetPath("/images/chess-study-editorial.jpg")}
                 alt="Handcrafted walnut and ivory Staunton king and queen chess pieces"
                 fill
                 sizes="(max-width: 1024px) 100vw, 42vw"

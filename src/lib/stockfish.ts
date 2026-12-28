@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { BotProfile } from "@/data/bots";
+import { assetPath } from "./assets";
 
 export interface EngineCandidate {
   multipv: number;
@@ -30,7 +31,7 @@ class StockfishService {
 
     this.readyPromise = new Promise<void>((resolve, reject) => {
       try {
-        const worker = new Worker("/stockfish/stockfish.js");
+        const worker = new Worker(assetPath("/stockfish/stockfish.js"));
         this.worker = worker;
 
         const onMessage = (e: MessageEvent<string>) => {
