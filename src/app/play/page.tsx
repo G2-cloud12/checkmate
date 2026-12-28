@@ -214,6 +214,11 @@ function PlayArenaContent() {
     if (!aiTurn) return;
 
     let cancelled = false;
+    let delayTimer: ReturnType<typeof setTimeout> | null = null;
+    const thinkStart = Date.now();
+    const baseDelay = selectedBot.rating >= 1600 ? 900 : 650;
+    const targetThinkMs = baseDelay + Math.floor(Math.random() * 650);
+
     Promise.resolve().then(() => {
       if (!cancelled) setIsThinking(true);
     });
@@ -222,28 +227,44 @@ function PlayArenaContent() {
       .getBotMove(game.fen(), selectedBot)
       .then((moveSpec) => {
         if (cancelled) return;
-        const nextGame = new Chess();
-        nextGame.loadPgn(game.pgn());
-        const moved = nextGame.move({
-          from: moveSpec.from,
-          to: moveSpec.to,
-          ...(moveSpec.promotion ? { promotion: moveSpec.promotion } : {}),
-        });
+        const elapsed = Date.now() - thinkStart;
+        const remaining = Math.max(0, targetThinkMs - elapsed);
 
-        if (moved) {
-          setGame(nextGame);
-          setLastMove({ from: moved.from, to: moved.to });
-          if (timeControl.increment > 0) {
-            if (playerColor === "white") {
-              setBlackTime((t) => (t !== null ? t + timeControl.increment : null));
-            } else {
-              setWhiteTime((t) => (t !== null ? t + timeControl.increment : null));
+        const applyBotMove = () => {
+          if (cancelled) return;
+          const nextGame = new Chess();
+          nextGame.loadPgn(game.pgn());
+          const moved = nextGame.move({
+            from: moveSpec.from,
+            to: moveSpec.to,
+            ...(moveSpec.promotion ? { promotion: moveSpec.promotion } : {}),
+          });
+
+          if (moved) {
+            setGame(nextGame);
+            setLastMove({ from: moved.from, to: moved.to });
+            if (timeControl.increment > 0) {
+              if (playerColor === "white") {
+                setBlackTime((t) =>
+                  t !== null ? t + timeControl.increment : null
+                );
+              } else {
+                setWhiteTime((t) =>
+                  t !== null ? t + timeControl.increment : null
+                );
+              }
             }
+            checkChessGameOver(nextGame);
+            triggerMoveSound(nextGame, moved);
           }
-          checkChessGameOver(nextGame);
-          triggerMoveSound(nextGame, moved);
+          setIsThinking(false);
+        };
+
+        if (remaining > 0) {
+          delayTimer = setTimeout(applyBotMove, remaining);
+        } else {
+          applyBotMove();
         }
-        setIsThinking(false);
       })
       .catch((err) => {
         console.error("Stockfish bot move error:", err);
@@ -267,6 +288,7 @@ function PlayArenaContent() {
 
     return () => {
       cancelled = true;
+      if (delayTimer) clearTimeout(delayTimer);
     };
   }, [
     gameStarted,

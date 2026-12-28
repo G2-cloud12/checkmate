@@ -219,7 +219,7 @@ export default function PuzzlesPage() {
 
           <div className="mt-10 grid gap-8 lg:grid-cols-12">
             {/* Puzzle Selector List */}
-            <div className="space-y-3.5 lg:col-span-5">
+            <div className="max-h-[600px] space-y-3 overflow-y-auto pr-1.5 lg:col-span-5">
               {PUZZLES.map((puz) => {
                 const isActive = puz.id === selectedPuzzle.id;
                 const isSolved = solvedIds.includes(puz.id);
@@ -345,9 +345,23 @@ export default function PuzzlesPage() {
 
                 {status === "solved" && (
                   <div className="mt-4 rounded-xl border border-gold/50 bg-forest-light p-4">
-                    <p className="font-serif text-lg font-semibold text-gold-bright">
-                      Brilliant! Puzzle Solved.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="font-serif text-lg font-semibold text-gold-bright">
+                        Brilliant! Puzzle Solved.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const idx = PUZZLES.findIndex(
+                            (p) => p.id === selectedPuzzle.id
+                          );
+                          loadPuzzle(PUZZLES[(idx + 1) % PUZZLES.length]);
+                        }}
+                        className="rounded-lg bg-gold px-4 py-1.5 text-xs font-semibold text-walnut hover:bg-gold-bright"
+                      >
+                        Next Puzzle →
+                      </button>
+                    </div>
                     <p className="mt-1 text-sm text-ivory-muted">
                       {selectedPuzzle.explanation}
                     </p>

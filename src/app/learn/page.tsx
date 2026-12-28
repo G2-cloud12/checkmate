@@ -268,9 +268,23 @@ function LearnContent() {
 
             {status === "correct" && (
               <div className="mt-5 rounded-xl border border-gold/40 bg-forest-light p-4">
-                <p className="font-serif text-lg font-semibold text-gold-bright">
-                  Excellent! Lesson Complete.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-serif text-lg font-semibold text-gold-bright">
+                    Excellent! Lesson Complete.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idx = tierLessons.findIndex(
+                        (l) => l.id === selectedLesson.id
+                      );
+                      selectLesson(tierLessons[(idx + 1) % tierLessons.length]);
+                    }}
+                    className="rounded-lg bg-gold px-4 py-1.5 text-xs font-semibold text-walnut hover:bg-gold-bright"
+                  >
+                    Next Lesson →
+                  </button>
+                </div>
                 <p className="mt-1 text-sm text-ivory-muted">
                   {selectedLesson.explanation}
                 </p>

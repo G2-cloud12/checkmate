@@ -13,6 +13,9 @@ import {
   RotateCcw,
   Sparkles,
   Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -38,6 +41,21 @@ const BADGE_COLORS: Record<MoveClassification, string> = {
   Blunder: "border-red-400/45 bg-red-500/15 text-red-300",
 };
 
+function getCoachSummary(move: AnalyzedMove): string {
+  switch (move.classification) {
+    case "Brilliant":
+      return `${move.san} is Brilliant! A sharp sacrifice that keeps full control of the position.`;
+    case "Best":
+      return `${move.san} is the engine's top choice in this position.`;
+    case "Good":
+      return `${move.san} is a solid continuation (${move.bestMoveSan} was slightly more accurate).`;
+    case "Mistake":
+      return `${move.san} is a Mistake — ${move.bestMoveSan} was much stronger here.`;
+    case "Blunder":
+      return `${move.san} is a Blunder — ${move.bestMoveSan} was needed to avoid losing ground.`;
+  }
+}
+
 export default function AnalysisPage() {
   const [boardTheme] = useBoardTheme();
   const [fens, setFens] = useState<string[]>([new Chess().fen()]);
@@ -61,42 +79,103 @@ export default function AnalysisPage() {
   const [batchError, setBatchError] = useState<string | null>(null);
   const batchRunIdRef = useRef(0);
 
-  const loadFromPgn = useCallback((pgnText: string) => {
-    const parser = new Chess();
-    try {
-      parser.loadPgn(pgnText);
-      const history = parser.history({ verbose: true });
-      const replay = new Chess();
-      const timeline: string[] = [replay.fen()];
-      const sans: string[] = [];
-      const ucis: string[] = [];
-      for (const m of history) {
-        replay.move(m.san);
-        timeline.push(replay.fen());
-        sans.push(m.san);
-        ucis.push(`${m.from}${m.to}${m.promotion ?? ""}`);
-      }
-      batchRunIdRef.current += 1;
-      setBatchProgress(null);
+  const runBatchForTimeline = useCallback(
+    async (timeline: string[], sans: string[], ucis: string[]) => {
+      if (sans.length === 0) return;
+      const runId = ++batchRunIdRef.current;
       setBatchError(null);
       setFullAnalysis(null);
-      setFens(timeline);
-      setMovesSan(sans);
-      setMovesUci(ucis);
-      setPlyIndex(timeline.length - 1);
-    } catch {
-      setBatchError("Could not parse PGN. Please check the move notation.");
-    }
-  }, []);
+      setBatchProgress({ done: 0, total: timeline.length });
+
+      try {
+        const evals: EngineAnalysisResult[] = [];
+        for (let i = 0; i < timeline.length; i++) {
+          if (batchRunIdRef.current !== runId) return;
+          let res: EngineAnalysisResult;
+          try {
+            res = await stockfish.analyzePosition(timeline[i], 9, 280);
+          } catch {
+            stockfish.terminate();
+            res = await stockfish.analyzePosition(timeline[i], 9, 280);
+          }
+          if (batchRunIdRef.current !== runId) return;
+          evals.push(res);
+          setBatchProgress({ done: i + 1, total: timeline.length });
+        }
+
+        const classified: AnalyzedMove[] = [];
+        for (let idx = 0; idx < sans.length; idx++) {
+          classified.push(
+            classifyEvaluatedMove({
+              plyIndex: idx + 1,
+              san: sans[idx],
+              uci: ucis[idx],
+              isWhite: idx % 2 === 0,
+              fenBefore: timeline[idx],
+              fenAfter: timeline[idx + 1],
+              evalBefore: evals[idx],
+              evalAfter: evals[idx + 1],
+            })
+          );
+        }
+
+        setFullAnalysis(summarizeFullGame(classified));
+        setBatchProgress(null);
+      } catch {
+        if (batchRunIdRef.current === runId) {
+          setBatchProgress(null);
+          setBatchError(
+            "Engine analysis encountered an error. Please try again."
+          );
+        }
+      }
+    },
+    []
+  );
+
+  const loadFromPgn = useCallback(
+    (pgnText: string, autoAnalyze = true) => {
+      const parser = new Chess();
+      try {
+        parser.loadPgn(pgnText);
+        const history = parser.history({ verbose: true });
+        const replay = new Chess();
+        const timeline: string[] = [replay.fen()];
+        const sans: string[] = [];
+        const ucis: string[] = [];
+        for (const m of history) {
+          replay.move(m.san);
+          timeline.push(replay.fen());
+          sans.push(m.san);
+          ucis.push(`${m.from}${m.to}${m.promotion ?? ""}`);
+        }
+        batchRunIdRef.current += 1;
+        setBatchProgress(null);
+        setBatchError(null);
+        setFullAnalysis(null);
+        setFens(timeline);
+        setMovesSan(sans);
+        setMovesUci(ucis);
+        setPlyIndex(timeline.length - 1);
+
+        if (autoAnalyze && sans.length > 0) {
+          void runBatchForTimeline(timeline, sans, ucis);
+        }
+      } catch {
+        setBatchError("Could not parse PGN. Please check the move notation.");
+      }
+    },
+    [runBatchForTimeline]
+  );
 
   useEffect(() => {
     Promise.resolve().then(() => {
       const saved = getAnalysisPgn();
       if (saved && saved.trim().length > 0) {
         setPgnInput(saved);
-        loadFromPgn(saved);
+        loadFromPgn(saved, true);
       } else {
-        loadFromPgn(SAMPLE_PGN);
+        loadFromPgn(SAMPLE_PGN, true);
       }
     });
   }, [loadFromPgn]);
@@ -108,7 +187,7 @@ export default function AnalysisPage() {
   useEffect(() => {
     let cancelled = false;
     stockfish
-      .analyzePosition(currentFen, 11, 600)
+      .analyzePosition(currentFen, 11, 550)
       .then((res) => {
         if (!cancelled) {
           setEvalResult(res);
@@ -124,54 +203,9 @@ export default function AnalysisPage() {
     };
   }, [currentFen]);
 
-  // Run full-game asynchronous Stockfish analysis across every move
-  const runFullGameAnalysis = async () => {
+  const runFullGameAnalysis = () => {
     if (movesSan.length === 0 || batchProgress !== null) return;
-    const runId = ++batchRunIdRef.current;
-    setBatchError(null);
-    setFullAnalysis(null);
-    setBatchProgress({ done: 0, total: fens.length });
-
-    try {
-      const evals: EngineAnalysisResult[] = [];
-      for (let i = 0; i < fens.length; i++) {
-        if (batchRunIdRef.current !== runId) return;
-        let res: EngineAnalysisResult;
-        try {
-          res = await stockfish.analyzePosition(fens[i], 9, 320);
-        } catch {
-          stockfish.terminate();
-          res = await stockfish.analyzePosition(fens[i], 9, 320);
-        }
-        if (batchRunIdRef.current !== runId) return;
-        evals.push(res);
-        setBatchProgress({ done: i + 1, total: fens.length });
-      }
-
-      const classified: AnalyzedMove[] = [];
-      for (let idx = 0; idx < movesSan.length; idx++) {
-        classified.push(
-          classifyEvaluatedMove({
-            plyIndex: idx + 1,
-            san: movesSan[idx],
-            uci: movesUci[idx],
-            isWhite: idx % 2 === 0,
-            fenBefore: fens[idx],
-            fenAfter: fens[idx + 1],
-            evalBefore: evals[idx],
-            evalAfter: evals[idx + 1],
-          })
-        );
-      }
-
-      setFullAnalysis(summarizeFullGame(classified));
-      setBatchProgress(null);
-    } catch {
-      if (batchRunIdRef.current === runId) {
-        setBatchProgress(null);
-        setBatchError("Engine analysis encountered an error. Please try again.");
-      }
-    }
+    void runBatchForTimeline(fens, movesSan, movesUci);
   };
 
   // Allow free exploration moves from current position
@@ -244,21 +278,16 @@ export default function AnalysisPage() {
   return (
     <div className="flex min-h-screen flex-col bg-forest text-ivory">
       <Navbar />
-      <main className="flex-1 pt-28 pb-24 lg:pt-36">
+      <main className="flex-1 pt-24 pb-20 lg:pt-28">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
-          <div className="flex flex-col justify-between gap-6 border-b border-gold/15 pb-8 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-6 border-b border-gold/15 pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs font-medium tracking-[0.25em] text-gold uppercase">
-                Post-Game Review
+                Game Review &amp; Coach
               </p>
-              <h1 className="mt-3 font-serif text-4xl font-semibold text-ivory sm:text-5xl">
+              <h1 className="mt-2 font-serif text-4xl font-semibold text-ivory sm:text-5xl">
                 Stockfish Game Analysis
               </h1>
-              <p className="mt-3 max-w-2xl text-base text-ivory-muted">
-                Inspect individual positions or run a complete move-by-move
-                Stockfish audit for accuracy, mistakes, blunders, and
-                brilliancies.
-              </p>
             </div>
 
             <button
@@ -266,49 +295,70 @@ export default function AnalysisPage() {
               id="analyze-full-game-btn"
               onClick={runFullGameAnalysis}
               disabled={movesSan.length === 0 || batchProgress !== null}
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-walnut transition-colors hover:bg-gold-bright disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-walnut transition-colors hover:bg-gold-bright disabled:opacity-60"
             >
               {batchProgress !== null ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>
-                    Analyzing {batchProgress.done}/{batchProgress.total}…
+                    Reviewing {batchProgress.done}/{batchProgress.total}…
                   </span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  <span>Analyze Full Game</span>
+                  <span>Re-run Full Review</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Full-Game Accuracy & Performance Summary (shown only when complete) */}
+          {/* Full-Game Accuracy & Total Classification Table */}
+          {batchProgress !== null && !fullAnalysis && (
+            <div className="mt-6 rounded-2xl border border-gold/25 bg-walnut p-5">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium text-ivory">
+                  Running Stockfish Game Review…
+                </span>
+                <span className="font-mono text-xs text-gold">
+                  {batchProgress.done} / {batchProgress.total} positions
+                </span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-forest">
+                <div
+                  className="h-full bg-gold transition-all duration-300"
+                  style={{
+                    width: `${Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           {fullAnalysis && (
             <div
               id="full-analysis-summary"
-              className="mt-8 grid gap-5 rounded-2xl border border-gold/30 bg-walnut p-6 md:grid-cols-2"
+              className="mt-6 grid gap-4 rounded-2xl border border-gold/30 bg-walnut p-5 md:grid-cols-2"
             >
               {(
                 [
-                  { label: "White Performance", data: fullAnalysis.white },
-                  { label: "Black Performance", data: fullAnalysis.black },
+                  { label: "White", data: fullAnalysis.white },
+                  { label: "Black", data: fullAnalysis.black },
                 ] as const
               ).map((side) => (
                 <div
                   key={side.label}
-                  className="rounded-xl border border-gold/15 bg-forest/60 p-5"
+                  className="rounded-xl border border-gold/15 bg-forest/65 p-4"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs tracking-wider text-gold uppercase">
-                      {side.label}
+                      {side.label} Accuracy
                     </span>
                     <span className="font-serif text-3xl font-semibold text-gold-bright">
-                      {side.data.accuracy}% Accuracy
+                      {side.data.accuracy}%
                     </span>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
                     {(
                       [
                         "Brilliant",
@@ -318,12 +368,15 @@ export default function AnalysisPage() {
                         "Blunder",
                       ] as const
                     ).map((cls) => (
-                      <span
+                      <div
                         key={cls}
-                        className={`rounded-md border px-2.5 py-1 font-mono text-[11px] ${BADGE_COLORS[cls]}`}
+                        className={`rounded-md border px-1.5 py-1.5 font-mono ${BADGE_COLORS[cls]}`}
                       >
-                        {cls}: {side.data.counts[cls]}
-                      </span>
+                        <p className="text-sm font-bold leading-none">
+                          {side.data.counts[cls]}
+                        </p>
+                        <p className="mt-1 text-[10px] opacity-90">{cls}</p>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -337,12 +390,12 @@ export default function AnalysisPage() {
             </div>
           )}
 
-          <div className="mt-10 grid gap-8 lg:grid-cols-12">
+          <div className="mt-8 grid gap-8 lg:grid-cols-12">
             {/* Board + Eval Bar */}
             <div className="lg:col-span-7">
-              <div className="mx-auto flex w-full max-w-[min(600px,calc(100vh-15.5rem))] gap-3 rounded-2xl border border-gold/25 bg-walnut p-3.5 sm:p-5">
+              <div className="mx-auto flex w-full max-w-[min(600px,calc(100vh-13rem))] gap-3 rounded-2xl border border-gold/25 bg-walnut p-3.5 sm:p-5">
                 {/* Vertical Eval Bar */}
-                <div className="flex w-8 flex-col items-center justify-end overflow-hidden rounded-lg border border-gold/30 bg-[#18181b]">
+                <div className="flex w-7 flex-col items-center justify-end overflow-hidden rounded-lg border border-gold/30 bg-[#18181b]">
                   <div
                     className="w-full bg-ivory transition-all duration-500"
                     style={{ height: `${whitePercent}%` }}
@@ -365,7 +418,7 @@ export default function AnalysisPage() {
                   </div>
 
                   {/* Playback Controls */}
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-3.5 flex items-center justify-between">
                     <div className="flex gap-1.5">
                       <button
                         type="button"
@@ -405,7 +458,7 @@ export default function AnalysisPage() {
 
                     <button
                       type="button"
-                      onClick={() => loadFromPgn(SAMPLE_PGN)}
+                      onClick={() => loadFromPgn(SAMPLE_PGN, true)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-gold/25 bg-forest px-3 py-2 text-xs text-ivory-muted hover:text-ivory"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -416,15 +469,15 @@ export default function AnalysisPage() {
               </div>
             </div>
 
-            {/* Engine Evaluation & Move List */}
-            <div className="flex flex-col gap-6 lg:col-span-5">
-              {/* Stockfish Box */}
-              <div className="rounded-2xl border border-gold/25 bg-walnut p-6">
+            {/* Coach Commentary, Engine Evaluation & Move List */}
+            <div className="flex flex-col gap-5 lg:col-span-5">
+              {/* Coach Card */}
+              <div className="rounded-2xl border border-gold/25 bg-walnut p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-gold">
                     <Cpu className="h-4 w-4" />
                     <span className="font-mono text-xs tracking-wider uppercase">
-                      Stockfish 19 Evaluation
+                      Coach &amp; Stockfish 19
                     </span>
                   </div>
                   <span className="rounded-md bg-forest px-3 py-1 font-mono text-sm font-semibold text-gold-bright">
@@ -432,43 +485,52 @@ export default function AnalysisPage() {
                   </span>
                 </div>
 
-                {activeAnalyzedMove && (
-                  <div className="mt-4 flex items-center justify-between rounded-xl border border-gold/20 bg-forest/70 px-4 py-2.5">
-                    <span className="font-mono text-xs text-ivory">
-                      Played:{" "}
-                      <strong className="text-gold-bright">
+                {activeAnalyzedMove ? (
+                  <div className="mt-4 rounded-xl border border-gold/20 bg-forest/75 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-ivory">
+                        {activeAnalyzedMove.classification === "Blunder" ? (
+                          <XCircle className="h-4 w-4 text-red-400" />
+                        ) : activeAnalyzedMove.classification === "Mistake" ? (
+                          <AlertTriangle className="h-4 w-4 text-amber-400" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        )}
+                        {activeAnalyzedMove.isWhite ? "White" : "Black"} played{" "}
                         {activeAnalyzedMove.san}
-                      </strong>{" "}
-                      (best: {activeAnalyzedMove.bestMoveSan})
-                    </span>
-                    <span
-                      className={`rounded border px-2 py-0.5 font-mono text-[11px] ${BADGE_COLORS[activeAnalyzedMove.classification]}`}
-                    >
-                      {activeAnalyzedMove.classification}
-                    </span>
+                      </span>
+                      <span
+                        className={`rounded border px-2 py-0.5 font-mono text-[11px] ${BADGE_COLORS[activeAnalyzedMove.classification]}`}
+                      >
+                        {activeAnalyzedMove.classification}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-ivory-muted">
+                      {getCoachSummary(activeAnalyzedMove)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-gold/15 bg-forest/60 p-4">
+                    <p className="font-mono text-[11px] text-ivory-muted uppercase">
+                      Best Continuation
+                    </p>
+                    <p className="mt-1.5 font-mono text-sm text-ivory">
+                      {evalResult?.pvSan.length
+                        ? evalResult.pvSan.join(" ")
+                        : evalResult?.mateIn === 0
+                          ? "Checkmate."
+                          : "Calculating principal variation…"}
+                    </p>
                   </div>
                 )}
-
-                <div className="mt-4 rounded-xl border border-gold/15 bg-forest/60 p-4">
-                  <p className="font-mono text-[11px] text-ivory-muted uppercase">
-                    Best Continuation
-                  </p>
-                  <p className="mt-1.5 font-mono text-sm text-ivory">
-                    {evalResult?.pvSan.length
-                      ? evalResult.pvSan.join(" ")
-                      : evalResult?.mateIn === 0
-                        ? "Checkmate."
-                        : "Calculating principal variation…"}
-                  </p>
-                </div>
               </div>
 
               {/* Interactive Move List */}
-              <div className="rounded-2xl border border-gold/20 bg-walnut p-6">
+              <div className="rounded-2xl border border-gold/20 bg-walnut p-5">
                 <h2 className="font-serif text-xl font-semibold text-ivory">
                   Game Moves
                 </h2>
-                <div className="mt-4 flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+                <div className="mt-3 flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
                   {movesSan.map((san, idx) => {
                     const moveNum = Math.floor(idx / 2) + 1;
                     const isWhite = idx % 2 === 0;
@@ -501,7 +563,7 @@ export default function AnalysisPage() {
               </div>
 
               {/* PGN Import */}
-              <div className="rounded-2xl border border-gold/20 bg-walnut p-6">
+              <div className="rounded-2xl border border-gold/20 bg-walnut p-5">
                 <label
                   htmlFor="pgn-input"
                   className="block font-mono text-xs tracking-wider text-gold uppercase"
@@ -517,7 +579,7 @@ export default function AnalysisPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => loadFromPgn(pgnInput)}
+                  onClick={() => loadFromPgn(pgnInput, true)}
                   className="mt-3 w-full rounded-lg bg-gold px-4 py-2.5 text-xs font-semibold text-walnut hover:bg-gold-bright"
                 >
                   Analyze PGN
