@@ -1,7 +1,6 @@
-// Authentic wooden Chess.com-style sound synthesis via Web Audio API
+// Realistic wooden chess piece acoustics modeled in Web Audio API (no synth pitch sweeps)
 
 let audioCtx: AudioContext | null = null;
-let noiseBuffer: AudioBuffer | null = null;
 
 function getContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -19,99 +18,157 @@ function getContext(): AudioContext | null {
   return audioCtx;
 }
 
-function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
-    return noiseBuffer;
+/**
+ * Generates a short wooden impact impulse buffer:
+ * - sharp 2ms wood-on-wood contact transient
+ * - dual-mode hollow board resonance (low ~175Hz + mid ~420Hz)
+ */
+function createWoodHitBuffer(
+  ctx: AudioContext,
+  options: {
+    lowFreq: number;
+    midFreq: number;
+    durationSec: number;
+    clickBright: number;
   }
-  const length = Math.floor(ctx.sampleRate * 0.08);
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * options.durationSec);
+  const buffer = ctx.createBuffer(1, len, sr);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.012));
+
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    // Fast initial contact click (first ~3ms)
+    const clickEnv = Math.exp(-t / 0.0018);
+    const white = Math.random() * 2 - 1;
+    lp = lp * 0.55 + white * 0.45;
+    const click = (white * options.clickBright + lp * 0.5) * clickEnv;
+
+    // Two fixed wooden resonance modes (no pitch sweep)
+    const lowMode =
+      Math.sin(2 * Math.PI * options.lowFreq * t) * Math.exp(-t / 0.018);
+    const midMode =
+      Math.sin(2 * Math.PI * options.midFreq * t) * Math.exp(-t / 0.009);
+
+    const sample = click * 0.45 + lowMode * 0.52 + midMode * 0.25;
+    data[i] = Math.max(-1, Math.min(1, sample));
   }
-  noiseBuffer = buffer;
+
   return buffer;
 }
 
-function playWoodTap(
+function playBufferAt(
   ctx: AudioContext,
-  bodyStartHz: number,
-  bodyEndHz: number,
-  tapFilterHz: number,
-  volume: number,
-  duration: number
+  buffer: AudioBuffer,
+  delaySec: number,
+  gainVal: number
 ): void {
-  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
 
-  // 1. Low wooden body thud
-  const osc = ctx.createOscillator();
-  const bodyGain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(bodyStartHz, now);
-  osc.frequency.exponentialRampToValueAtTime(bodyEndHz, now + duration);
-  bodyGain.gain.setValueAtTime(volume, now);
-  bodyGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-  osc.connect(bodyGain);
-  bodyGain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration + 0.01);
-
-  // 2. Crisp wood-on-wood transient click
-  const noise = ctx.createBufferSource();
-  noise.buffer = getNoiseBuffer(ctx);
   const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.setValueAtTime(tapFilterHz, now);
-  filter.Q.setValueAtTime(2.2, now);
-  const tapGain = ctx.createGain();
-  tapGain.gain.setValueAtTime(volume * 0.9, now);
-  tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-  noise.connect(filter);
-  filter.connect(tapGain);
-  tapGain.connect(ctx.destination);
-  noise.start(now);
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(2600, ctx.currentTime + delaySec);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(gainVal, ctx.currentTime + delaySec);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(ctx.currentTime + delaySec);
 }
 
 export function playChessSound(
-  type: "move" | "capture" | "check" | "gameover"
+  type: "move" | "capture" | "castle" | "check" | "gameover"
 ): void {
   try {
     const ctx = getContext();
     if (!ctx) return;
-    const now = ctx.currentTime;
 
     if (type === "move") {
-      playWoodTap(ctx, 165, 62, 920, 0.32, 0.055);
+      const buf = createWoodHitBuffer(ctx, {
+        lowFreq: 168,
+        midFreq: 410,
+        durationSec: 0.075,
+        clickBright: 0.65,
+      });
+      playBufferAt(ctx, buf, 0, 0.7);
     } else if (type === "capture") {
-      playWoodTap(ctx, 230, 75, 1450, 0.42, 0.075);
+      const hit1 = createWoodHitBuffer(ctx, {
+        lowFreq: 210,
+        midFreq: 540,
+        durationSec: 0.08,
+        clickBright: 0.95,
+      });
+      const hit2 = createWoodHitBuffer(ctx, {
+        lowFreq: 155,
+        midFreq: 380,
+        durationSec: 0.06,
+        clickBright: 0.5,
+      });
+      playBufferAt(ctx, hit1, 0, 0.8);
+      playBufferAt(ctx, hit2, 0.022, 0.42);
+    } else if (type === "castle") {
+      const tap1 = createWoodHitBuffer(ctx, {
+        lowFreq: 168,
+        midFreq: 410,
+        durationSec: 0.07,
+        clickBright: 0.65,
+      });
+      const tap2 = createWoodHitBuffer(ctx, {
+        lowFreq: 185,
+        midFreq: 440,
+        durationSec: 0.07,
+        clickBright: 0.65,
+      });
+      playBufferAt(ctx, tap1, 0, 0.65);
+      playBufferAt(ctx, tap2, 0.095, 0.65);
     } else if (type === "check") {
-      playWoodTap(ctx, 185, 70, 1100, 0.28, 0.055);
-      // Crisp alert chime
+      const wood = createWoodHitBuffer(ctx, {
+        lowFreq: 185,
+        midFreq: 460,
+        durationSec: 0.075,
+        clickBright: 0.75,
+      });
+      playBufferAt(ctx, wood, 0, 0.7);
+
+      // Subtle, crisp check alert harmonic
+      const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(740, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.18);
+      osc.stop(now + 0.15);
     } else {
-      playWoodTap(ctx, 160, 60, 850, 0.25, 0.06);
-      [440, 554.37].forEach((freq, idx) => {
+      const wood = createWoodHitBuffer(ctx, {
+        lowFreq: 160,
+        midFreq: 390,
+        durationSec: 0.08,
+        clickBright: 0.6,
+      });
+      playBufferAt(ctx, wood, 0, 0.6);
+
+      const now = ctx.currentTime;
+      [440, 554.37].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const start = now + idx * 0.07;
+        const start = now + 0.04 + i * 0.08;
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.14, start);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+        gain.gain.setValueAtTime(0.11, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + 0.25);
+        osc.stop(start + 0.26);
       });
     }
   } catch {

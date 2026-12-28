@@ -15,8 +15,11 @@ import {
   isPromotionMove,
   resolveSquareClick,
 } from "@/lib/chess-helpers";
+import { useBoardTheme } from "@/lib/board-themes";
+import { playChessSound } from "@/lib/sound";
 
 export default function PuzzlesPage() {
+  const [boardTheme] = useBoardTheme();
   const [selectedPuzzle, setSelectedPuzzle] = useState<PuzzleItem>(PUZZLES[0]);
   const [game, setGame] = useState<Chess>(() => new Chess(PUZZLES[0].fen));
   const [moveIndex, setMoveIndex] = useState<number>(0);
@@ -96,10 +99,12 @@ export default function PuzzlesPage() {
           if (nextIndex >= selectedPuzzle.solutionSan.length) {
             setMoveIndex(nextIndex);
             setStatus("solved");
+            playChessSound("gameover");
             const updated = recordPuzzleSolved(selectedPuzzle.id);
             setSolvedIds(updated.solvedPuzzleIds);
             setStreak(updated.puzzleStreak);
           } else {
+            playChessSound(move.captured ? "capture" : "move");
             // Play automatic opponent reply
             setStatus("opponent_reply");
             const replySan = selectedPuzzle.solutionSan[nextIndex];
@@ -112,6 +117,7 @@ export default function PuzzlesPage() {
                   setLastMove({ from: replyMove.from, to: replyMove.to });
                   setMoveIndex(nextIndex + 1);
                   setStatus("solving");
+                  playChessSound(replyMove.captured ? "capture" : "move");
                 }
               } catch {
                 setStatus("solving");
@@ -301,8 +307,8 @@ export default function PuzzlesPage() {
                       onPieceDrop: handleDrop,
                       onSquareClick: handleSquareClick,
                       squareStyles,
-                      darkSquareStyle: { backgroundColor: "#5C3A21" },
-                      lightSquareStyle: { backgroundColor: "#EADBC8" },
+                      darkSquareStyle: { backgroundColor: boardTheme.dark },
+                      lightSquareStyle: { backgroundColor: boardTheme.light },
                       dropSquareStyle: { boxShadow: "inset 0 0 0 2px #C5A059" },
                       showNotation: true,
                     }}

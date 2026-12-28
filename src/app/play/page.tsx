@@ -32,6 +32,8 @@ import { AI_BOTS, getBotById, type BotProfile } from "@/data/bots";
 import { stockfish } from "@/lib/stockfish";
 import { recordCompletedGame } from "@/lib/progress";
 import { playChessSound } from "@/lib/sound";
+import BoardThemePicker from "@/components/BoardThemePicker";
+import { useBoardTheme } from "@/lib/board-themes";
 
 type TimeControlOption = {
   id: string;
@@ -94,17 +96,20 @@ function PlayArenaContent() {
     reason: string;
   } | null>(null);
 
+  const [boardTheme, setBoardTheme] = useBoardTheme();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const recordedRef = useRef(false);
 
   const triggerMoveSound = useCallback(
-    (nextGame: Chess, captured?: string) => {
+    (nextGame: Chess, moveObj?: { captured?: string; san?: string }) => {
       if (!soundEnabled) return;
       if (nextGame.isGameOver()) {
         playChessSound("gameover");
       } else if (nextGame.inCheck()) {
         playChessSound("check");
-      } else if (captured) {
+      } else if (moveObj?.san === "O-O" || moveObj?.san === "O-O-O") {
+        playChessSound("castle");
+      } else if (moveObj?.captured) {
         playChessSound("capture");
       } else {
         playChessSound("move");
@@ -236,7 +241,7 @@ function PlayArenaContent() {
             }
           }
           checkChessGameOver(nextGame);
-          triggerMoveSound(nextGame, moved.captured);
+          triggerMoveSound(nextGame, moved);
         }
         setIsThinking(false);
       })
@@ -254,7 +259,7 @@ function PlayArenaContent() {
             setGame(nextGame);
             setLastMove({ from: moved.from, to: moved.to });
             checkChessGameOver(nextGame);
-            triggerMoveSound(nextGame, moved.captured);
+            triggerMoveSound(nextGame, moved);
           }
         }
         setIsThinking(false);
@@ -345,7 +350,7 @@ function PlayArenaContent() {
         }
 
         checkChessGameOver(nextGame);
-        triggerMoveSound(nextGame, move.captured);
+        triggerMoveSound(nextGame, move);
         return true;
       } catch {
         return false;
@@ -531,22 +536,22 @@ function PlayArenaContent() {
                   onPieceDrop: handlePieceDrop,
                   onSquareClick: handleSquareClick,
                   squareStyles,
-                  darkSquareStyle: { backgroundColor: "#5C3A21" },
-                  lightSquareStyle: { backgroundColor: "#EADBC8" },
+                  darkSquareStyle: { backgroundColor: boardTheme.dark },
+                  lightSquareStyle: { backgroundColor: boardTheme.light },
                   dropSquareStyle: {
                     boxShadow: "inset 0 0 0 2px #C5A059",
                   },
                   darkSquareNotationStyle: {
-                    color: "#EADBC8",
+                    color: boardTheme.notationDark,
                     fontSize: "11px",
                     fontWeight: 500,
-                    opacity: 0.8,
+                    opacity: 0.85,
                   },
                   lightSquareNotationStyle: {
-                    color: "#5C3A21",
+                    color: boardTheme.notationLight,
                     fontSize: "11px",
                     fontWeight: 600,
-                    opacity: 0.85,
+                    opacity: 0.9,
                   },
                   animationDurationInMs: 180,
                   showNotation: true,
@@ -750,6 +755,14 @@ function PlayArenaContent() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            {/* Board Theme Selector */}
+            <div className="mt-4">
+              <BoardThemePicker
+                activeTheme={boardTheme}
+                onSelect={setBoardTheme}
+              />
             </div>
 
             {/* Action Buttons */}

@@ -17,10 +17,13 @@ import {
   isPromotionMove,
   resolveSquareClick,
 } from "@/lib/chess-helpers";
+import { useBoardTheme } from "@/lib/board-themes";
+import { playChessSound } from "@/lib/sound";
 
 const LEVELS: SkillTier[] = ["Beginner", "Intermediate", "Advanced", "Expert"];
 
 function LearnContent() {
+  const [boardTheme] = useBoardTheme();
   const searchParams = useSearchParams();
   const levelParam = searchParams.get("level");
 
@@ -98,6 +101,7 @@ function LearnContent() {
         setGame(next);
         setLastMove({ from, to });
         setStatus("correct");
+        playChessSound("move");
         const updated = recordLessonCompleted(selectedLesson.id);
         setCompletedIds(updated.completedLessonIds);
         return true;
@@ -240,8 +244,8 @@ function LearnContent() {
                   onPieceDrop: handleDrop,
                   onSquareClick: handleSquareClick,
                   squareStyles,
-                  darkSquareStyle: { backgroundColor: "#5C3A21" },
-                  lightSquareStyle: { backgroundColor: "#EADBC8" },
+                  darkSquareStyle: { backgroundColor: boardTheme.dark },
+                  lightSquareStyle: { backgroundColor: boardTheme.light },
                   dropSquareStyle: { boxShadow: "inset 0 0 0 2px #C5A059" },
                   showNotation: true,
                 }}
