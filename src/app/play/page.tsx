@@ -474,47 +474,47 @@ function PlayArenaContent() {
 
   return (
     <div className="mx-auto max-w-7xl px-6 lg:px-10">
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left/Center: Chessboard & Clocks */}
         <div className="lg:col-span-7">
-          <div className="mx-auto w-full max-w-[min(580px,calc(100vh-15.5rem))] rounded-2xl border border-gold/25 bg-walnut p-3 shadow-[0_28px_80px_rgba(0,0,0,0.65)] sm:p-4">
+          <div className="mx-auto w-full max-w-[min(640px,calc(100vh-11rem))] rounded-xl border border-gold/25 bg-walnut p-2 shadow-[0_28px_80px_rgba(0,0,0,0.65)] sm:p-2.5">
             {/* Top Player Bar */}
-            <div className="mb-2.5 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-3.5 py-2">
-              <div className="flex items-center gap-3">
+            <div className="mb-1.5 flex items-center justify-between rounded-lg border border-gold/15 bg-forest/70 px-3 py-1.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {topPlayerIsBot ? (
-                  <div className="relative h-9 w-9 overflow-hidden rounded-full border border-gold/40">
+                  <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-gold/40">
                     <Image
                       src={selectedBot.avatar}
                       alt={selectedBot.name}
                       fill
-                      sizes="36px"
+                      sizes="28px"
                       className="object-cover object-top"
                     />
                   </div>
                 ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/40 bg-walnut text-gold">
-                    <Crown className="h-4 w-4" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-walnut text-gold">
+                    <Crown className="h-3.5 w-3.5" />
                   </div>
                 )}
-                <div>
-                  <p className="text-sm font-semibold text-ivory">
+                <div className="flex min-w-0 items-baseline gap-2 truncate">
+                  <p className="truncate text-sm font-semibold text-ivory">
                     {topPlayerIsBot ? selectedBot.name : "You"}
                   </p>
-                  <p className="font-mono text-[11px] text-ivory-muted">
+                  <p className="hidden truncate font-mono text-[11px] text-ivory-muted sm:inline">
                     {topPlayerIsBot
-                      ? `${selectedBot.rating} Elo · ${selectedBot.personality}`
+                      ? `${selectedBot.rating} · ${selectedBot.personality}`
                       : `Playing ${playerColor}`}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-2.5">
                 {isThinking && topPlayerIsBot && (
                   <span className="font-mono text-xs text-gold animate-pulse">
                     Thinking…
                   </span>
                 )}
-                <div className="flex items-center gap-1.5 rounded-lg border border-gold/20 bg-walnut px-3 py-1.5 font-mono text-sm font-medium text-ivory">
+                <div className="flex items-center gap-1.5 rounded-md border border-gold/20 bg-walnut px-2.5 py-1 font-mono text-sm font-medium text-ivory">
                   <Clock className="h-3.5 w-3.5 text-gold" />
                   <span>{formatClock(topClock)}</span>
                 </div>
@@ -522,7 +522,7 @@ function PlayArenaContent() {
             </div>
 
             {/* Chessboard */}
-            <div className="relative overflow-hidden rounded-lg border border-gold/25">
+            <div className="relative overflow-hidden rounded-md border border-gold/25">
               <Chessboard
                 options={{
                   id: "checkmate-play-board",
@@ -605,28 +605,28 @@ function PlayArenaContent() {
             </div>
 
             {/* Bottom Player Bar */}
-            <div className="mt-2.5 flex items-center justify-between rounded-xl border border-gold/15 bg-forest/70 px-3.5 py-2">
-              <div className="flex items-center gap-3">
+            <div className="mt-1.5 flex items-center justify-between rounded-lg border border-gold/15 bg-forest/70 px-3 py-1.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {!topPlayerIsBot ? (
-                  <div className="relative h-9 w-9 overflow-hidden rounded-full border border-gold/40">
+                  <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-gold/40">
                     <Image
                       src={selectedBot.avatar}
                       alt={selectedBot.name}
                       fill
-                      sizes="36px"
+                      sizes="28px"
                       className="object-cover object-top"
                     />
                   </div>
                 ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/40 bg-walnut text-gold">
-                    <Crown className="h-4 w-4" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-walnut text-gold">
+                    <Crown className="h-3.5 w-3.5" />
                   </div>
                 )}
-                <div>
-                  <p className="text-sm font-semibold text-ivory">
+                <div className="flex min-w-0 items-baseline gap-2 truncate">
+                  <p className="truncate text-sm font-semibold text-ivory">
                     {!topPlayerIsBot ? selectedBot.name : "You"}
                   </p>
-                  <p className="font-mono text-[11px] text-ivory-muted">
+                  <p className="hidden truncate font-mono text-[11px] text-ivory-muted sm:inline">
                     {!topPlayerIsBot
                       ? `${selectedBot.rating} Elo`
                       : `Playing ${playerColor}`}
@@ -634,7 +634,7 @@ function PlayArenaContent() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg border border-gold/20 bg-walnut px-3 py-1.5 font-mono text-sm font-medium text-ivory">
+              <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-gold/20 bg-walnut px-2.5 py-1 font-mono text-sm font-medium text-ivory">
                 <Clock className="h-3.5 w-3.5 text-gold" />
                 <span>{formatClock(bottomClock)}</span>
               </div>
@@ -877,7 +877,7 @@ export default function PlayPage() {
   return (
     <div className="flex min-h-screen flex-col bg-forest text-ivory">
       <Navbar />
-      <main className="flex-1 pt-24 pb-16 lg:pt-24">
+      <main className="flex-1 pt-22 pb-10 lg:pt-22">
         <Suspense
           fallback={
             <div className="mx-auto max-w-7xl px-6 py-20 text-center text-ivory-muted">
